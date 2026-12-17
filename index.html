@@ -1,0 +1,314 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090b12">
+<title>SHADOW 2.0</title>
+
+<style>
+:root {
+  --bg:#090b12;
+  --panel:#141824;
+  --accent:#a78bfa;
+  --text:#f4f2ff;
+  --muted:#9299ad;
+  --border:#282e40;
+}
+
+* { box-sizing:border-box; }
+
+body {
+  margin:0;
+  padding:20px;
+  background:var(--bg);
+  color:var(--text);
+  font-family:Arial,sans-serif;
+}
+
+header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:30px;
+}
+
+.logo {
+  font-size:25px;
+  font-weight:900;
+  letter-spacing:5px;
+  color:var(--accent);
+}
+
+.status {
+  color:#65d6a0;
+  font-size:12px;
+}
+
+h1 { font-size:27px; }
+h2 { font-size:17px; }
+p { color:var(--muted); }
+
+.panel {
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:15px;
+  padding:17px;
+  margin-bottom:16px;
+}
+
+.stats {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+}
+
+.stat {
+  background:var(--panel);
+  border-radius:12px;
+  padding:16px;
+}
+
+.stat strong {
+  display:block;
+  font-size:25px;
+  color:var(--accent);
+  margin-top:8px;
+}
+
+input,textarea {
+  width:100%;
+  padding:13px;
+  margin:7px 0;
+  background:#0d111b;
+  border:1px solid var(--border);
+  border-radius:9px;
+  color:white;
+}
+
+button {
+  padding:12px 15px;
+  border:none;
+  border-radius:9px;
+  background:var(--accent);
+  color:#090b12;
+  font-weight:bold;
+  cursor:pointer;
+  margin-top:7px;
+}
+
+.task {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  padding:11px 0;
+  border-bottom:1px solid var(--border);
+}
+
+.done {
+  text-decoration:line-through;
+  opacity:.45;
+}
+
+.timer {
+  font-size:45px;
+  text-align:center;
+  font-weight:bold;
+  margin:20px;
+}
+
+small { color:var(--muted); }
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">SHADOW</div>
+  <div class="status">● SYSTEM ONLINE</div>
+</header>
+
+<h1>Command Centre.</h1>
+<p id="date"></p>
+
+<div class="stats">
+  <div class="stat">
+    <small>TASKS COMPLETED</small>
+    <strong id="completed">0</strong>
+  </div>
+  <div class="stat">
+    <small>TASKS REMAINING</small>
+    <strong id="remaining">0</strong>
+  </div>
+</div>
+
+<section class="panel">
+  <h2>01 / TASK MANAGER</h2>
+  <input id="taskInput" placeholder="Enter your mission...">
+  <button onclick="addTask()">ADD TASK</button>
+  <div id="taskList"></div>
+</section>
+
+<section class="panel">
+  <h2>02 / FOCUS MODE</h2>
+  <div class="timer" id="timer">25:00</div>
+  <button onclick="startTimer()">START</button>
+  <button onclick="pauseTimer()">PAUSE</button>
+  <button onclick="resetTimer()">RESET</button>
+</section>
+
+<section class="panel">
+  <h2>03 / PERSONAL NOTES</h2>
+  <textarea id="notes" rows="5"
+    placeholder="Record your thoughts and plans..."></textarea>
+  <button onclick="saveNotes()">SAVE NOTES</button>
+  <small id="saveStatus"></small>
+</section>
+
+<section class="panel">
+  <h2>04 / DAILY OBJECTIVE</h2>
+  <p>Consistency before intensity. Progress through execution.</p>
+  <div id="progress">0% completed</div>
+</section>
+
+<script>
+const get = key => {
+  try {
+    return JSON.parse(localStorage.getItem(key) || "null");
+  } catch {
+    return null;
+  }
+};
+
+const save = (key,value) =>
+  localStorage.setItem(key,JSON.stringify(value));
+
+let tasks = get("shadow_tasks") || [];
+
+function updateDate() {
+  document.getElementById("date").textContent =
+    new Date().toLocaleDateString("en-US",{
+      weekday:"long",
+      year:"numeric",
+      month:"long",
+      day:"numeric"
+    });
+}
+
+function renderTasks() {
+  const list = document.getElementById("taskList");
+  list.innerHTML = "";
+
+  tasks.forEach((task,index) => {
+    const item = document.createElement("div");
+    item.className = "task";
+
+    const label = document.createElement("span");
+    label.textContent = task.name;
+    if(task.done) label.className = "done";
+
+    const actions = document.createElement("span");
+
+    const complete = document.createElement("button");
+    complete.textContent = task.done ? "UNDO" : "DONE";
+    complete.onclick = () => {
+      tasks[index].done = !tasks[index].done;
+      save("shadow_tasks",tasks);
+      renderTasks();
+    };
+
+    const remove = document.createElement("button");
+    remove.textContent = "DELETE";
+    remove.onclick = () => {
+      tasks.splice(index,1);
+      save("shadow_tasks",tasks);
+      renderTasks();
+    };
+
+    actions.append(complete,remove);
+    item.append(label,actions);
+    list.appendChild(item);
+  });
+
+  const completed = tasks.filter(t => t.done).length;
+
+  document.getElementById("completed").textContent = completed;
+  document.getElementById("remaining").textContent =
+    tasks.length-completed;
+
+  const percentage = tasks.length
+    ? Math.round(completed/tasks.length*100)
+    : 0;
+
+  document.getElementById("progress").textContent =
+    percentage+"% completed";
+}
+
+function addTask() {
+  const input = document.getElementById("taskInput");
+  const name = input.value.trim();
+
+  if(!name) return;
+
+  tasks.push({name,done:false});
+  save("shadow_tasks",tasks);
+  input.value = "";
+  renderTasks();
+}
+
+function saveNotes() {
+  const notes = document.getElementById("notes").value;
+  save("shadow_notes",notes);
+  document.getElementById("saveStatus").textContent =
+    "Saved successfully.";
+}
+
+document.getElementById("notes").value =
+  get("shadow_notes") || "";
+
+let seconds = 25*60;
+let interval = null;
+
+function displayTimer() {
+  const min = Math.floor(seconds/60);
+  const sec = seconds%60;
+
+  document.getElementById("timer").textContent =
+    String(min).padStart(2,"0")+":"+
+    String(sec).padStart(2,"0");
+}
+
+function startTimer() {
+  if(interval !== null) return;
+
+  interval = setInterval(() => {
+    if(seconds > 0) {
+      seconds--;
+      displayTimer();
+    } else {
+      pauseTimer();
+      alert("Focus session complete.");
+    }
+  },1000);
+}
+
+function pauseTimer() {
+  clearInterval(interval);
+  interval = null;
+}
+
+function resetTimer() {
+  pauseTimer();
+  seconds = 25*60;
+  displayTimer();
+}
+
+updateDate();
+renderTasks();
+displayTimer();
+</script>
+
+</body>
+</html>
